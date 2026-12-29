@@ -6,7 +6,7 @@
 
 ## 목표와 경계
 
-2026-12-29 기준 설계 초안 · E01 [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) · 구현 전. 기준 커밋 f3eb253. 이 계획은 기존 [엔진 로드맵](../../../ROADMAP.md)의 전체 순서를 변경하지 않는다. 외부 소비자는 3D model 프로젝트의 Studio다. 양쪽이 참조할 계약 원본은 형제 프로젝트의 `3D model/09-DX12-프로젝트-인터페이스.md` v1 초안이다. 이 저장소만 열어도 아래 기준으로 엔진 측 범위와 검증 대상을 알 수 있다.
+2026-12-30 기준 엔진 측 빌드 검증 통과 · E01 [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) · Studio X01 로컬 통과. 검토 기준 f3eb253, 구현 브랜치 feature/89. 이 계획은 기존 [엔진 로드맵](../../../ROADMAP.md)의 전체 순서를 변경하지 않는다. 외부 소비자는 3D model 프로젝트의 Studio다. 양쪽이 참조할 계약 원본은 형제 프로젝트의 `3D model/09-DX12-프로젝트-인터페이스.md` v1 초안이다. 이 저장소만 열어도 아래 기준으로 엔진 측 범위와 검증 대상을 알 수 있다.
 
 ```text
 BasicSample / EngineBenchmark → Engine ┐
@@ -16,7 +16,7 @@ BasicSample / EngineBenchmark → Engine ┐
 
 ## 설계
 
-[현재 CMake](../../../../Source/CMakeLists.txt)는 소스를 재귀 수집한다. [기존 Renderer](../../../../Source/Graphics/Renderer.cpp)는 삼각형 PSO와 표시를 묶어 관리한다. Studio가 창과 렌더 정책을 독립 소유할 수 있도록 다음 소유권으로 바꾸는 계획이다.
+[현재 CMake](../../../../Source/CMakeLists.txt)는 [공용 하위 디렉터리](../../../../Source/Dx12Core/CMakeLists.txt)를 추가하고 Engine 소스 3개를 명시한다. [기존 Renderer](../../../../Source/Graphics/Renderer.cpp)는 삼각형 PSO와 표시를 묶어 관리한다. Studio가 창과 렌더 정책을 독립 소유할 수 있도록 다음과 같이 분리했다.
 
 | 타깃 | 소유 구현 | 외부 경계 |
 |---|---|---|
@@ -35,7 +35,7 @@ BasicSample / EngineBenchmark → Engine ┐
 | ID | 상태 | 작업 및 순서 | 완료 증거 |
 |---|---|---|---|
 | E00 | 검토 완료 | [분리 근거와 한계](2026-12-29-E00-분리검토.md) | 정적 검토와 외부 실행 증거 구분 |
-| E01 | 선행 문서 리뷰 · [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) | [API를 유지한 1+6+3개 소스 분리](2026-12-29-E01-타깃분리.md) | BasicSample·EngineBenchmark 및 독립 소비자 양 구성 빌드, cpp 중복 0, Studio X01 별도 판정 |
+| E01 | 엔진·[X01 로컬 통과](2026-12-29-E01-타깃분리.md#studio-x01) · 버전 고정 대기 · [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) | [API를 유지한 1+6+3개 소스 분리](2026-12-29-E01-타깃분리.md) | BasicSample·EngineBenchmark 및 독립 소비자 양 구성 빌드, cpp 중복 0, [독립 소비자 사용법](../../../Usage/Dx12Core.md) |
 | E02 | 계획 | E01 이후 Logger 초기화·출력에서 BuildConfig 분리 | Basic 기존 로그 유지, 외부 앱 자동 콘솔·파일 생성 없음 |
 | E03 | 계획 | E02 이후 대기 상한·Signal 오류·목록 중단·종료 순서와 기존 호출부 동시 이관 | 실패 주입에서 잘못된 슬롯 진행·무한 대기 없음, X02 |
 | E04 | 계획 | E03 이후 힙 ID·할당 세대 검사 | 이중 반환·타 힙·이전 세대 거부, X03 지연 반환 |

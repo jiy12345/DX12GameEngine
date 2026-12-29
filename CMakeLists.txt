@@ -26,27 +26,10 @@ endif()
 
 # Visual Studio 설정
 if(MSVC)
-    # 경고 레벨
-    add_compile_options(/W4)
-
-    # 멀티프로세서 컴파일
-    add_compile_options(/MP)
-
-    # UTF-8 소스 코드 인코딩 (C4819 경고 해결)
-    add_compile_options(/utf-8)
-
-    # Windows 매크로
-    add_compile_definitions(
-        WIN32_LEAN_AND_MEAN
-        NOMINMAX
-        UNICODE
-        _UNICODE
-    )
-
     # Configuration별 설정
     # Debug
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /MDd /Zi /Od")
-    add_compile_definitions($<$<CONFIG:Debug>:_DEBUG DX12_DEBUG>)
+    add_compile_definitions("$<$<CONFIG:Debug>:_DEBUG;DX12_DEBUG>")
 
     # Release
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /MD /O2 /Ob2")
@@ -56,7 +39,7 @@ if(MSVC)
     set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
     set(CMAKE_EXE_LINKER_FLAGS_PROFILE "${CMAKE_EXE_LINKER_FLAGS_RELEASE}")
     set(CMAKE_SHARED_LINKER_FLAGS_PROFILE "${CMAKE_SHARED_LINKER_FLAGS_RELEASE}")
-    add_compile_definitions($<$<CONFIG:Profile>:NDEBUG PROFILE_BUILD>)
+    add_compile_definitions("$<$<CONFIG:Profile>:NDEBUG;PROFILE_BUILD>")
 
     # Configuration 타입에 Profile 추가
     if(NOT "Profile" IN_LIST CMAKE_CONFIGURATION_TYPES)
@@ -67,18 +50,16 @@ if(MSVC)
     endif()
 endif()
 
-# DirectX 12 라이브러리
-set(DX12_LIBRARIES
-    d3d12.lib
-    dxgi.lib
-    d3dcompiler.lib
-    dxguid.lib
-)
-
 # 서브 프로젝트
 add_subdirectory(Source)
 add_subdirectory(Samples)
 add_subdirectory(Benchmarks)
+
+if(MSVC)
+    foreach(target IN ITEMS Engine BasicSample EngineBenchmark)
+        target_compile_options(${target} PRIVATE /W4 /MP)
+    endforeach()
+endif()
 
 # IDE에서 폴더 구조 사용
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
