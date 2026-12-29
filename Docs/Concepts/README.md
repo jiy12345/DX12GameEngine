@@ -42,6 +42,8 @@
 - [ResourceBarriers.md](./DX12/Resources/ResourceBarriers.md) - 리소스 배리어와 상태 전환 ([#21](https://github.com/jiy12345/DX12GameEngine/issues/21))
 
 ### Descriptors (디스크립터)
+- [폴더 개요](DX12/Descriptors/README.md)
+- [힙 소유권과 할당 세대](DX12/Descriptors/DescriptorOwnership.md) - 반환 검증 설계 ([#99](https://github.com/jiy12345/DX12GameEngine/issues/99))
 - DescriptorHeaps.md - 디스크립터 힙 개념 **(미작성)** ([#10](https://github.com/jiy12345/DX12GameEngine/issues/10))
 - Descriptors.md - 디스크립터 타입 (RTV/DSV/CBV/SRV/UAV) **(미작성)**
 
