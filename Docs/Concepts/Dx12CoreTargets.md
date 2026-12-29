@@ -6,7 +6,7 @@
 
 ## 개요
 
-[E01](../Structure/Project/Dx12Core/2026-12-29-E01-타깃분리.md) 선행 설계 초안 · [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) · 구현 및 검증 예정
+[E01](../Structure/Project/Dx12Core/2026-12-29-E01-타깃분리.md) 타깃 분리 · [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) · [엔진 측 검증 결과와 사용법](../Usage/Dx12Core.md)
 
 ```text
 BasicSample ───────┐
@@ -38,7 +38,7 @@ PUBLIC 요구사항은 타깃 자신과 그 타깃을 링크하는 소비자에 
 
 ## 외부 소비 예시
 
-아래는 구현 후 검증할 예시다. ENGINE_ROOT는 엔진 checkout의 절대 경로다.
+아래는 독립 소비자의 핵심 설정이다. ENGINE_ROOT는 엔진 checkout의 절대 경로다.
 
 ```cmake
 if(NOT TARGET DX12GameEngine::Dx12Core)
@@ -52,7 +52,7 @@ target_link_libraries(consumer PRIVATE DX12GameEngine::Dx12Core)
 
 EXCLUDE_FROM_ALL을 사용해도 consumer에 필요한 두 라이브러리는 의존 관계에 따라 빌드된다. 엔진 루트를 추가하지 않으므로 소비자가 구성과 출력 위치를 정한다. 같은 빌드에서 도구 집합과 런타임 라이브러리를 맞춘다.
 
-소비자의 main.cpp 예시다. 생성자와 소멸자는 Device.cpp에서 정의되므로 GPU를 초기화하지 않고도 링크를 검사할 수 있다.
+소비자의 main.cpp 예시다. 실제 테스트에서는 CommandQueue까지 생성한다. Device의 생성자와 소멸자는 Device.cpp에서 정의되므로 GPU를 초기화하지 않고도 링크를 검사할 수 있다.
 
 ```cpp
 #include <Graphics/Device.h>
