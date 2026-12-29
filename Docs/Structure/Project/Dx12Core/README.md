@@ -20,7 +20,7 @@ BasicSample / EngineBenchmark → Engine ┐
 
 | 타깃 | 소유 구현 | 외부 경계 |
 |---|---|---|
-| Dx12Common | Utils/Logger.cpp | E01은 BuildConfig 의존 유지. E02에서 실행 파일이 LoggerDesc를 전달 |
+| Dx12Common | Utils/Logger.cpp | E01은 BuildConfig 의존 유지. [E02 기록](2026-12-30-E02-로그정책.md) · [LoggerDesc 설계](../../../Concepts/LoggerPolicy.md) · [#92](https://github.com/jiy12345/DX12GameEngine/issues/92) |
 | Dx12Core | Device, CommandQueue, CommandListManager, DescriptorHeap, DescriptorHeapManager, SwapChain | Source/Dx12Core에서 DX12GameEngine::Dx12Core 제공. Common과 d3d12·dxgi·dxguid 공개 링크 |
 | Engine | Engine.cpp, Window.cpp, Renderer.cpp | 기존 앱의 창·루프·샘플 셰이더와 빌드별 기본값 유지 |
 
