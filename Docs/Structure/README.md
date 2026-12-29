@@ -10,7 +10,7 @@
 - Overview.md - 전체 아키텍처 한눈에 보기 **(미작성)**
 
 ### Project/ - 프로젝트 구조
-- [Dx12Core 공용 모듈 설계·계획과 구현 기록](./Project/Dx12Core/README.md) - Studio 연동 계획과 E01 검증 기준 ([#89](https://github.com/jiy12345/DX12GameEngine/issues/89))
+- [Dx12Core 공용 모듈 설계·계획과 구현 기록](./Project/Dx12Core/README.md) - Studio 연동 계획과 E04 소유권 검증 ([#99](https://github.com/jiy12345/DX12GameEngine/issues/99)) 및 E01 검증 기준 ([#89](https://github.com/jiy12345/DX12GameEngine/issues/89))
 - [DirectoryLayout.md](./Project/DirectoryLayout.md) - 디렉토리 구조
 - BuildSystem.md - 빌드 시스템 구조 **(미작성)**
 - ModuleOrganization.md - 모듈 구성 **(미작성)**
