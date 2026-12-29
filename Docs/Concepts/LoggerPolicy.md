@@ -6,7 +6,7 @@
 
 ## 경계
 
-[E02 #92](https://github.com/jiy12345/DX12GameEngine/issues/92) 선행 설계 · [작업 기록](../Structure/Project/Dx12Core/2026-12-30-E02-로그정책.md)
+[E02 #92](https://github.com/jiy12345/DX12GameEngine/issues/92) 구현 정책 · [작업 기록](../Structure/Project/Dx12Core/2026-12-30-E02-로그정책.md)
 
 ```text
 Engine → BuildConfig → LoggerDesc ─┐
@@ -22,7 +22,7 @@ Engine → BuildConfig → LoggerDesc ─┐
 | Engine Debug | Trace | 켬 | 켬 | 기존 빌드 루트 Logs, Engine |
 | Engine Release | Warning | 끔 | 켬 | 동일 |
 | Engine Profile | Info | 끔 | 켬 | 동일 |
-| 외부 기본값 제안 | Warning | 끔 | 끔 | 경로 접근 없음 |
+| 외부 기본값 | Warning | 끔 | 끔 | 경로 접근 없음 |
 
 - Initialize에서 설정을 복사한다. logToFile이 켜진 경우에만 지정된 디렉터리와 파일을 만든다. 경로가 유효하지 않으면 파일 출력 실패를 진단하고 다른 출력은 유지한다. 임의의 작업 폴더에 대체 파일을 만들지 않는다.
 - Log는 minLevel을 먼저 검사한다. 콘솔을 끈 경우 기존 디버거 출력 경로를 사용할 수 있다. 디버거 출력은 새 콘솔을 할당하지 않는다. 파일 출력은 콘솔과 독립적으로 적용한다.
@@ -30,7 +30,7 @@ Engine → BuildConfig → LoggerDesc ─┐
 
 ## 호출 예시
 
-다음은 구현 예정인 [Logger.h](../../Source/Utils/Logger.h)의 사용 예다. 기존 Engine의 위치 인자 호출도 같은 변경에서 이관한다.
+다음은  [Logger.h](../../Source/Utils/Logger.h)의 사용 예다. 기존 Engine의 위치 인자 호출도 같은 변경에서 이관한다.
 
 ```cpp
 DX12GameEngine::LoggerDesc settings{};

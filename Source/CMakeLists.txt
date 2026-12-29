@@ -3,6 +3,7 @@ add_subdirectory(Dx12Core)
 add_library(Engine STATIC
     Core/Engine.cpp
     Core/Engine.h
+    Core/EngineLogging.h
     Core/BuildConfig.h
     Platform/Window.cpp
     Platform/Window.h

@@ -4,7 +4,6 @@
  */
 
 #include "Logger.h"
-#include <Core/BuildConfig.h>
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -28,7 +27,7 @@ namespace DX12GameEngine
         Shutdown();
     }
 
-    void Logger::Initialize(LogLevel minLevel, bool logToFile, const std::wstring& logFilePrefix)
+    void Logger::Initialize(const LoggerDesc& desc)
     {
         std::lock_guard<std::mutex> lock(m_mutex);
 
@@ -37,13 +36,15 @@ namespace DX12GameEngine
             return;
         }
 
-        m_minLevel = minLevel;
-        m_logToFile = logToFile;
+        m_minLevel = desc.minLevel;
+        m_logToConsole = desc.logToConsole;
+        m_logToFile = desc.logToFile;
 
         // 콘솔 로그 활성화 시 콘솔 창 할당
-        if constexpr (BUILD_DEFAULT(LogToConsole))
+        if (m_logToConsole)
         {
-            if (AllocConsole())
+            m_ownsConsole = AllocConsole() != FALSE;
+            if (m_ownsConsole)
             {
                 FILE* fp = nullptr;
                 freopen_s(&fp, "CONOUT$", "w", stdout);
@@ -53,14 +54,14 @@ namespace DX12GameEngine
             }
         }
 
-        if (logToFile)
+        if (m_logToFile)
         {
-            // 실행 파일 경로에서 Build/Logs 폴더 경로 계산
-            wchar_t exePath[MAX_PATH];
-            GetModuleFileNameW(nullptr, exePath, MAX_PATH);
-
-            std::filesystem::path logsDir = std::filesystem::path(exePath).parent_path().parent_path().parent_path() / L"Logs";
-            std::filesystem::create_directories(logsDir);
+            std::error_code error;
+            const auto& logsDir = desc.logDirectory;
+            if (!logsDir.empty())
+            {
+                std::filesystem::create_directories(logsDir, error);
+            }
 
             // 타임스탬프 파일명 생성
             auto now = std::chrono::system_clock::now();
@@ -72,12 +73,16 @@ namespace DX12GameEngine
             ss << std::put_time(&localTime, L"%Y-%m-%d_%H-%M-%S");
             std::wstring timestamp = ss.str();
 
-            std::filesystem::path fullLogPath = logsDir / (logFilePrefix + L"_" + timestamp + L".log");
+            std::filesystem::path fullLogPath = logsDir / (desc.filePrefix + L"_" + timestamp + L".log");
 
-            m_logFile.open(fullLogPath, std::ios::out | std::ios::trunc);
+            if (!error && !logsDir.empty() && !desc.filePrefix.empty() &&
+                std::filesystem::path(desc.filePrefix).filename() == desc.filePrefix)
+            {
+                m_logFile.open(fullLogPath, std::ios::app);
+            }
             if (!m_logFile.is_open())
             {
-                std::wcerr << L"[Logger] Warning: Failed to open log file\n";
+                OutputDebugStringW(L"[Logger] Failed to open log file\n");
                 m_logToFile = false;
             }
         }
@@ -99,6 +104,14 @@ namespace DX12GameEngine
             m_logFile.close();
         }
 
+        if (m_ownsConsole)
+        {
+            FreeConsole();
+            m_ownsConsole = false;
+        }
+        m_logToConsole = false;
+        m_logToFile = false;
+        m_minLevel = LogLevel::Warning;
         m_initialized = false;
     }
 
@@ -113,14 +126,14 @@ namespace DX12GameEngine
 
         std::lock_guard<std::mutex> lock(m_mutex);
 
-        // 콘솔 출력 (Debug 빌드)
-        if constexpr (BUILD_DEFAULT(LogToConsole))
+        // 콘솔 출력
+        if (m_logToConsole)
         {
             std::wcout << formattedMessage;
         }
         else
         {
-            // Release 빌드: IDE 디버그 출력 창
+            // IDE 디버그 출력 창
             OutputDebugStringW(formattedMessage.c_str());
         }
 
