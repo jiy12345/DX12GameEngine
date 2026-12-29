@@ -78,23 +78,27 @@ namespace DX12GameEngine
 
         /**
          * @brief RTV 디스크립터 해제
+         * @return 현재 할당을 반환했을 때만 true
          */
-        void FreeRtv(const DescriptorHandle& handle);
+        [[nodiscard]] bool FreeRtv(const DescriptorHandle& handle);
 
         /**
          * @brief DSV 디스크립터 해제
+         * @return 현재 할당을 반환했을 때만 true
          */
-        void FreeDsv(const DescriptorHandle& handle);
+        [[nodiscard]] bool FreeDsv(const DescriptorHandle& handle);
 
         /**
          * @brief CBV/SRV/UAV 디스크립터 해제
+         * @return 현재 할당을 반환했을 때만 true
          */
-        void FreeCbvSrvUav(const DescriptorHandle& handle);
+        [[nodiscard]] bool FreeCbvSrvUav(const DescriptorHandle& handle);
 
         /**
          * @brief Sampler 디스크립터 해제
+         * @return 현재 할당을 반환했을 때만 true
          */
-        void FreeSampler(const DescriptorHandle& handle);
+        [[nodiscard]] bool FreeSampler(const DescriptorHandle& handle);
 
         /**
          * @brief RTV 힙 가져오기

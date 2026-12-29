@@ -28,7 +28,12 @@ namespace DX12GameEngine
     Renderer::~Renderer()
     {
         // Engine은 소멸 전 Shutdown을 확인한다. 독립 사용 중에도 미완료 자원을 해제하지 않는다.
-        if (m_initialized && (m_shutdownAttempted || FAILED(Shutdown())))
+        if (m_initialized && !m_shutdownAttempted)
+        {
+            (void)Shutdown();
+        }
+        // Flush 실패와 GPU 완료 후의 RTV 반환 실패를 구분한다.
+        if (m_initialized)
         {
             LOG_ERROR(LogCategory::Renderer, L"GPU completion unknown; retaining resources until process exit");
             m_vertexBuffer.Detach();
@@ -41,19 +46,22 @@ namespace DX12GameEngine
             (void)m_device.release();
             return;
         }
-        ReleaseRenderTargetViews();
+        if (!m_shutdownAttempted)
+        {
+            // 초기화 도중 실패한 경우 생성된 뷰만 정리한다.
+            (void)ReleaseRenderTargetViews();
+        }
     }
 
     HRESULT Renderer::Shutdown(DWORD timeoutMs)
     {
         m_stopping = true;
-        if (!m_initialized) return S_OK;
+        if (!m_initialized) return m_rtvReleaseFailed ? E_FAIL : S_OK;
         m_shutdownAttempted = true;
         const HRESULT hr = m_commandQueue->Flush(timeoutMs);
         if (FAILED(hr)) return hr;
         m_initialized = false;
-        ReleaseRenderTargetViews();
-        return S_OK;
+        return ReleaseRenderTargetViews() ? S_OK : E_FAIL;
     }
 
     bool Renderer::Initialize(HWND hwnd, int width, int height, const RendererDesc& desc)
@@ -174,16 +182,24 @@ namespace DX12GameEngine
         return true;
     }
 
-    void Renderer::ReleaseRenderTargetViews()
+    bool Renderer::ReleaseRenderTargetViews()
     {
+        if (m_rtvReleaseFailed) return false;
         for (uint32_t i = 0; i < kBackBufferCount; ++i)
         {
             if (m_rtvHandles[i].IsValid())
             {
-                m_descriptorHeapManager->FreeRtv(m_rtvHandles[i]);
+                if (!m_descriptorHeapManager->FreeRtv(m_rtvHandles[i]))
+                {
+                    LOG_ERROR(LogCategory::Renderer, L"RTV return failed: buffer={}, index={}",
+                              i, m_rtvHandles[i].heapIndex);
+                    m_rtvReleaseFailed = true;
+                    continue;
+                }
                 m_rtvHandles[i] = DescriptorHandle();
             }
         }
+        return !m_rtvReleaseFailed;
     }
 
     D3D12_CPU_DESCRIPTOR_HANDLE Renderer::GetCurrentRtvHandle() const
@@ -291,7 +307,7 @@ namespace DX12GameEngine
         HRESULT hr = m_commandQueue->Flush(kGpuTimeoutMs);
         if (FAILED(hr)) return hr;
         m_stopping = true;
-        ReleaseRenderTargetViews();
+        if (!ReleaseRenderTargetViews()) return E_FAIL;
         hr = m_swapChain->Resize(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
         if (FAILED(hr)) return hr;
         if (!CreateRenderTargetViews()) return E_FAIL;

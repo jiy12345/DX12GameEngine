@@ -2,7 +2,7 @@
 
 ## 목차
 
-[연결](#연결) · [검증](#검증) · [E03 제출](#e03-제출) · [제약](#제약)
+[연결](#연결) · [검증](#검증) · [E03 제출](#e03-제출) · [E04 반환](#e04-반환) · [제약](#제약)
 
 ## 연결
 
@@ -74,6 +74,28 @@ HRESULT SubmitEmpty(DX12GameEngine::CommandQueue& queue,
 마지막 제출 후 queue.WaitForFenceValue(finalValue, 3000)과 queue.GetCompletedFenceValue(completed)가 모두 성공하고 completed가 finalValue 이상인지 확인한다. 종료 직전 신규 제출을 차단하고 queue.Flush(3000)의 성공을 확인한다. 시간 초과 시 객체를 즉시 파괴하지 말고 소유자가 보존한 상태에서 재시도한다. 큐 소멸자는 기다리지 않는다.
 
 [제출 테스트](../../Tests/Dx12CoreConsumer/Submissions.cpp)는 위의 consumer와 별도다. 전체 테스트 빌드와 실패 사례는 [E03 기록](../Structure/Project/Dx12Core/2026-12-30-E03-제출동기화.md)을 따른다.
+
+## E04 반환
+
+[#99](https://github.com/jiy12345/DX12GameEngine/issues/99)부터 DescriptorHandle에 heapId와 generation이 추가됐다. 엔진과 외부 소비자를 같은 헤더로 다시 빌드한다. 이전 버전 핸들을 저장했다가 복원하지 않는다.
+
+아래 함수는 렌더러가 현재 장치 세대를 확인한 뒤 호출하는 예다. 기록 중인 참조가 없고 DIRECT 큐의 마지막 사용 신호가 성공한 항목만 넘긴다. completed는 GetCompletedFenceValue가 성공한 경우에만 사용한다.
+
+~~~cpp
+HRESULT RetireSrv(DX12GameEngine::DescriptorHeapManager& heaps,
+                  DX12GameEngine::DescriptorHandle& handle,
+                  uint64_t lastUse, uint64_t completed)
+{
+    if (completed < lastUse) return S_FALSE;
+    if (!heaps.FreeCbvSrvUav(handle)) return E_INVALIDARG;
+    handle = {};
+    return S_OK;
+}
+~~~
+
+S_FALSE는 대기 중이다. S_OK일 때만 해당 항목을 지연 반환 큐에서 제거한다. 실패하면 원래 핸들과 리소스 참조를 유지하고 힙 ID·인덱스·세대를 대조한다. IsValid()는 복사해 둔 핸들의 현재 상태를 확인할 수 없다. 진단에는 해당 힙의 IsLive(handle)를 쓴다. Free 자체가 같은 검사를 수행한다.
+
+[소유권 규칙](../Concepts/DX12/Descriptors/DescriptorOwnership.md) · [독립 테스트](../../Tests/Dx12CoreConsumer/DescriptorOwnership.cpp) · [E04 검증 기록](../Structure/Project/Dx12Core/2026-12-30-E04-디스크립터소유권.md)
 
 ## 제약
 

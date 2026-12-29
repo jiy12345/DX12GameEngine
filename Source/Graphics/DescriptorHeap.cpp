@@ -5,11 +5,34 @@
 
 #include "DescriptorHeap.h"
 #include <Utils/Logger.h>
+#include <atomic>
+#ifdef DX12_DESCRIPTOR_TESTS
+#include <DescriptorFaults.h>
+#endif
 
 namespace DX12GameEngine
 {
     namespace
     {
+        // 여러 장치에서 힙을 만들어도 ID는 공유한다. 최댓값에서 0으로 순환하지 않는다.
+        uint64_t ReserveHeapId()
+        {
+#ifdef DX12_DESCRIPTOR_TESTS
+            auto& lastId = DescriptorFaults::lastHeapId;
+#else
+            static std::atomic<uint64_t> lastId{0};
+#endif
+            uint64_t current = lastId.load(std::memory_order_relaxed);
+            while (current != UINT64_MAX)
+            {
+                if (lastId.compare_exchange_weak(current, current + 1, std::memory_order_relaxed))
+                {
+                    return current + 1;
+                }
+            }
+            return 0;
+        }
+
         const wchar_t* GetHeapTypeName(D3D12_DESCRIPTOR_HEAP_TYPE type)
         {
             switch (type)
@@ -91,6 +114,19 @@ namespace DX12GameEngine
             return false;
         }
 
+        m_heapId = ReserveHeapId();
+        if (m_heapId == 0)
+        {
+            m_heap.Reset();
+            LOG_ERROR(LogCategory::Renderer, L"Descriptor heap IDs exhausted");
+            return false;
+        }
+
+        m_slots.resize(numDescriptors);
+#ifdef DX12_DESCRIPTOR_TESTS
+        m_slots.front().generation = DescriptorFaults::initialGeneration;
+#endif
+
         // 시작 핸들 저장
         m_cpuStartHandle = m_heap->GetCPUDescriptorHandleForHeapStart();
         if (shaderVisible)
@@ -137,7 +173,11 @@ namespace DX12GameEngine
         m_freeIndices.pop();
         m_allocatedCount++;
 
-        // 핸들 계산
+        // 최대 세대 슬롯은 반환 시 큐에서 제외하므로 증가 시 순환하지 않는다.
+        Slot& slot = m_slots[index];
+        slot.allocated = true;
+        handle.heapId = m_heapId;
+        handle.generation = ++slot.generation;
         handle.heapIndex = index;
         handle.cpuHandle.ptr = m_cpuStartHandle.ptr + static_cast<SIZE_T>(index) * m_descriptorSize;
 
@@ -149,22 +189,35 @@ namespace DX12GameEngine
         return handle;
     }
 
-    void DescriptorHeap::Free(const DescriptorHandle& handle)
+    bool DescriptorHeap::IsLive(const DescriptorHandle& handle) const
     {
-        if (!m_initialized)
+        if (!m_initialized || handle.heapId != m_heapId || handle.heapIndex >= m_slots.size())
         {
-            return;
+            return false;
         }
 
-        if (!handle.IsValid() || handle.heapIndex >= m_numDescriptors)
+        const Slot& slot = m_slots[handle.heapIndex];
+        return slot.allocated && slot.generation == handle.generation;
+    }
+
+    bool DescriptorHeap::Free(const DescriptorHandle& handle)
+    {
+        if (!IsLive(handle))
         {
-            LOG_WARNING(LogCategory::Renderer, L"DescriptorHeap::Free - invalid handle");
-            return;
+            LOG_WARNING(LogCategory::Renderer,
+                        L"Descriptor return rejected: owner={}, handle heap={}, index={}, generation={}",
+                        m_heapId, handle.heapId, handle.heapIndex, handle.generation);
+            return false;
         }
 
-        // 프리 리스트에 반환
-        m_freeIndices.push(handle.heapIndex);
-        m_allocatedCount--;
+        Slot& slot = m_slots[handle.heapIndex];
+        if (slot.generation != UINT64_MAX)
+        {
+            m_freeIndices.push(handle.heapIndex);
+        }
+        slot.allocated = false;
+        --m_allocatedCount;
+        return true;
     }
 
     D3D12_CPU_DESCRIPTOR_HANDLE DescriptorHeap::GetCpuHandle(uint32_t index) const
