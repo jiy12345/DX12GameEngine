@@ -6,6 +6,8 @@
 
 ## 📚 카테고리
 
+- [Dx12Core의 CMake 타깃과 의존성 전파](./Dx12CoreTargets.md) — 외부 C++20 앱을 위한 빌드 설계 ([#89](https://github.com/jiy12345/DX12GameEngine/issues/89))
+
 - **[DX12/](./DX12/README.md)** — DirectX 12 API 고유 개념
 - **[Rendering/](./Rendering/README.md)** — API 독립적 그래픽스 렌더링 개념
 - **[Math/](./Math/README.md)** — 그래픽스 수학 개념 (API 독립)
