@@ -4,6 +4,10 @@
  */
 
 #include "CommandQueue.h"
+#ifdef DX12_FRAME_TESTS
+#include <FrameFaults.h>
+#endif
+
 #include <Utils/Logger.h>
 
 namespace DX12GameEngine
@@ -20,9 +24,6 @@ namespace DX12GameEngine
     {
         if (m_initialized)
         {
-            // 모든 GPU 작업이 완료될 때까지 대기
-            Flush();
-
             if (m_fenceEvent)
             {
                 CloseHandle(m_fenceEvent);
@@ -112,58 +113,73 @@ namespace DX12GameEngine
         m_queue->ExecuteCommandLists(count, commandLists);
     }
 
-    uint64_t CommandQueue::Signal()
+    HRESULT CommandQueue::Signal(uint64_t& outValue)
     {
-        if (!m_initialized || !m_queue || !m_fence)
-        {
-            LOG_ERROR(LogCategory::Renderer, L"CommandQueue::Signal - not initialized");
-            return 0;
-        }
-
-        m_fenceValue++;
-        HRESULT hr = m_queue->Signal(m_fence.Get(), m_fenceValue);
-        if (FAILED(hr))
-        {
-            LOG_ERROR(LogCategory::Renderer, L"Failed to signal fence (HRESULT: {:#x})", static_cast<uint32_t>(hr));
-        }
-
-        return m_fenceValue;
+        outValue = 0;
+        if (!m_initialized || m_fenceValue >= UINT64_MAX - 1) return E_UNEXPECTED;
+        const uint64_t next = m_fenceValue + 1;
+#ifdef DX12_FRAME_TESTS
+        if (FrameFaults::signal) return E_FAIL;
+#endif
+        HRESULT hr = m_queue->Signal(m_fence.Get(), next);
+        if (FAILED(hr)) return hr;
+        m_fenceValue = next;
+        outValue = next;
+        return S_OK;
     }
 
-    void CommandQueue::WaitForFenceValue(uint64_t fenceValue)
+    HRESULT CommandQueue::GetCompletedFenceValue(uint64_t& outValue) const
     {
-        if (!m_initialized || !m_fence || !m_fenceEvent)
-        {
-            return;
-        }
+        outValue = 0;
+        if (!m_initialized) return E_UNEXPECTED;
+        uint64_t completed = m_fence->GetCompletedValue();
+#ifdef DX12_FRAME_TESTS
+        if (FrameFaults::removed) completed = UINT64_MAX;
+        if (FrameFaults::pending) completed = 0;
+#endif
+        if (completed == UINT64_MAX) return DXGI_ERROR_DEVICE_REMOVED;
+        outValue = completed;
+        return S_OK;
+    }
 
-        if (m_fence->GetCompletedValue() < fenceValue)
+    HRESULT CommandQueue::WaitForFenceValue(uint64_t required, DWORD timeoutMs)
+    {
+        if (timeoutMs == INFINITE || required == UINT64_MAX) return E_INVALIDARG;
+        const ULONGLONG start = GetTickCount64();
+        bool registered = false;
+        for (;;)
         {
-            HRESULT hr = m_fence->SetEventOnCompletion(fenceValue, m_fenceEvent);
-            if (FAILED(hr))
+            uint64_t completed = 0;
+            HRESULT hr = GetCompletedFenceValue(completed);
+            if (FAILED(hr)) return hr;
+            if (completed >= required) return S_OK;
+
+            const ULONGLONG elapsed = GetTickCount64() - start;
+            if (elapsed >= timeoutMs) return HRESULT_FROM_WIN32(WAIT_TIMEOUT);
+            if (!registered)
             {
-                LOG_ERROR(LogCategory::Renderer, L"Failed to set fence event (HRESULT: {:#x})", static_cast<uint32_t>(hr));
-                return;
+#ifdef DX12_FRAME_TESTS
+                if (FrameFaults::registration) return E_OUTOFMEMORY;
+#endif
+                hr = m_fence->SetEventOnCompletion(required, m_fenceEvent);
+                if (FAILED(hr)) return hr;
+                registered = true;
+                continue;
             }
 
-            WaitForSingleObject(m_fenceEvent, INFINITE);
+            // 이전에 시간 초과된 등록도 같은 이벤트를 깨울 수 있다.
+            const DWORD result = WaitForSingleObject(m_fenceEvent, timeoutMs - static_cast<DWORD>(elapsed));
+            if (result == WAIT_FAILED) return HRESULT_FROM_WIN32(GetLastError());
+            if (result != WAIT_OBJECT_0 && result != WAIT_TIMEOUT) return E_UNEXPECTED;
         }
     }
 
-    void CommandQueue::Flush()
+    HRESULT CommandQueue::Flush(DWORD timeoutMs)
     {
-        uint64_t fenceValue = Signal();
-        WaitForFenceValue(fenceValue);
-    }
-
-    uint64_t CommandQueue::GetCompletedFenceValue() const
-    {
-        if (!m_fence)
-        {
-            return 0;
-        }
-
-        return m_fence->GetCompletedValue();
+        if (timeoutMs == INFINITE) return E_INVALIDARG;
+        uint64_t value = 0;
+        HRESULT hr = Signal(value);
+        return FAILED(hr) ? hr : WaitForFenceValue(value, timeoutMs);
     }
 
     ComPtr<ID3D12CommandAllocator> CommandQueue::CreateCommandAllocator(ID3D12Device* device)

@@ -71,4 +71,12 @@ if(DX12_ENGINE_TESTS)
     target_compile_definitions(engine_logging PRIVATE TEST_ENGINE_POLICY)
     target_link_libraries(engine_logging PRIVATE DX12GameEngine::Engine)
     add_test(NAME EngineLogging COMMAND engine_logging)
+
+    target_compile_definitions(Dx12Core PRIVATE DX12_FRAME_TESTS)
+    target_include_directories(Dx12Core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Tests/Dx12CoreConsumer")
+    add_executable(renderer_shutdown Tests/RendererShutdown.cpp)
+    target_link_libraries(renderer_shutdown PRIVATE DX12GameEngine::Engine)
+    add_test(NAME RendererShutdown COMMAND renderer_shutdown
+             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(RendererShutdown PROPERTIES TIMEOUT 30)
 endif()

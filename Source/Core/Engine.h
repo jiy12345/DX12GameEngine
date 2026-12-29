@@ -168,7 +168,7 @@ namespace DX12GameEngine
         /**
          * @brief 엔진 종료 및 정리
          */
-        void Shutdown();
+        HRESULT Shutdown();
 
     private:
         /**
@@ -194,5 +194,7 @@ namespace DX12GameEngine
         // 상태
         bool m_initialized;
         bool m_running;
+        HRESULT m_renderResult = S_OK;
+        bool m_shutdownAttempted = false;
     };
 }

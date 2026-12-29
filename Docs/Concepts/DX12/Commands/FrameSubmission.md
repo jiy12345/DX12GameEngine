@@ -6,7 +6,7 @@
 
 ## 제출 경계
 
-[E03 #93](https://github.com/jiy12345/DX12GameEngine/issues/93) 선행 설계 · [작업 기록](../../../Structure/Project/Dx12Core/2026-12-30-E03-제출동기화.md)
+[E03 #93](https://github.com/jiy12345/DX12GameEngine/issues/93) 구현 계약 · [작업 기록](../../../Structure/Project/Dx12Core/2026-12-30-E03-제출동기화.md)
 
 ```text
 슬롯 대기 → allocator Reset → 목록 획득 → 기록 → Close
@@ -21,7 +21,7 @@ DIRECT 큐 하나를 한 스레드가 관리한다. 슬롯은 프레임별 alloc
 
 ## 호출 규약
 
-다음은 E02 이후 제안하는 API다. 기존 헤더에는 아직 반영되지 않았다.
+다음은 E03의 API다. [독립 소비자 예시](../../../Usage/Dx12Core.md)도 참고한다.
 
 | 소유자 | 제안 호출 | 성공 조건 |
 |---|---|---|
@@ -29,7 +29,7 @@ DIRECT 큐 하나를 한 스레드가 관리한다. 슬롯은 프레임별 alloc
 | CommandQueue | GetCompletedFenceValue(completed) | 유효한 완료값만 반환 |
 | CommandQueue | WaitForFenceValue(required, timeoutMs), Flush(timeoutMs) | 제한 시간 안에 실제 완료값 확인. Flush는 신호 실패 시 대기하지 않음 |
 | CommandListManager | BeginFrame(queue, timeoutMs), AcquireList(&list) | 슬롯 완료와 Reset 성공 후 관리자가 소유한 목록을 빌림 |
-| CommandListManager | AbortFrame(), ReturnCommandList(list), EndFrame(value) | 제출 전 취소, 제출한 목록 한 번 반환, 성공한 신호로만 슬롯 진행 |
+| CommandListManager | AbortFrame(closeAttempted), ReturnCommandList(list), EndFrame(value) | 제출 전 취소, 제출한 목록 한 번 반환, 성공한 신호로만 슬롯 진행 |
 | SwapChain | Present(), Resize(width, height) | HRESULT로 표시 상태와 오류 구분. 기존 bool 검사도 함께 이관 |
 
 [Renderer](../../../../Source/Graphics/Renderer.cpp)와 [Engine](../../../../Source/Core/Engine.cpp)은 초기화, 프레임 시작과 종료, 크기 변경, 종료 경로에서 오류를 호출자까지 전달한다. HRESULT는 FAILED로 검사하고 양수 상태는 별도로 처리한다. 기존 bool 초기화 함수의 판정은 유지한다.

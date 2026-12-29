@@ -17,7 +17,7 @@ namespace DX12GameEngine
 
     Engine::~Engine()
     {
-        Shutdown();
+        if (!m_shutdownAttempted) Shutdown();
     }
 
     bool Engine::Initialize(const EngineDesc& desc)
@@ -54,6 +54,8 @@ namespace DX12GameEngine
         }
 
         m_initialized = true;
+        m_shutdownAttempted = false;
+        m_renderResult = S_OK;
         m_running = true;
 
         LOG_INFO(LogCategory::Engine, L"Successfully initialized");
@@ -83,39 +85,43 @@ namespace DX12GameEngine
                 break;
             }
 
-            // 렌더링 (매 프레임 Update)
-            m_renderer->BeginFrame();
+            if (!m_running || FAILED(m_renderResult)) break;
+            m_renderResult = m_renderer->BeginFrame();
+            if (FAILED(m_renderResult)) break;
             m_renderer->RenderFrame();
-            m_renderer->EndFrame();
+            m_renderResult = m_renderer->EndFrame();
+            if (FAILED(m_renderResult)) break;
 
             // TODO: 나중에 추가
             // m_physics->Update(deltaTime);
             // m_audio->Update();
         }
 
-        LOG_INFO(LogCategory::Engine, L"Game loop ended");
-        return 0;
+        if (FAILED(m_renderResult))
+        {
+            LOG_ERROR(LogCategory::Engine, L"Rendering failed: {:#x}", static_cast<uint32_t>(m_renderResult));
+        }
+        const HRESULT shutdown = Shutdown();
+        return FAILED(m_renderResult) || FAILED(shutdown) ? -1 : 0;
     }
 
-    void Engine::Shutdown()
+    HRESULT Engine::Shutdown()
     {
-        if (!m_initialized)
-        {
-            return;
-        }
-
-        LOG_INFO(LogCategory::Engine, L"Shutting down...");
-
-        // 리소스 정리 (역순으로)
-        m_renderer.reset();
-
-        m_initialized = false;
         m_running = false;
-
+        if (!m_initialized) return S_OK;
+        m_shutdownAttempted = true;
+        HRESULT hr = m_renderer->Shutdown();
+        if (FAILED(hr))
+        {
+            LOG_ERROR(LogCategory::Engine, L"GPU shutdown failed: {:#x}", static_cast<uint32_t>(hr));
+            return hr;
+        }
+        m_initialized = false;
+        m_renderer.reset();
+        m_window.Destroy();
         LOG_INFO(LogCategory::Engine, L"Shutdown complete");
-
-        // 로거 종료 (가장 마지막)
         Logger::Get().Shutdown();
+        return S_OK;
     }
 
     void Engine::SetupWindowCallbacks()
@@ -133,9 +139,10 @@ namespace DX12GameEngine
 
     void Engine::OnResize(int width, int height)
     {
-        if (m_renderer)
+        if (m_renderer && m_running && SUCCEEDED(m_renderResult))
         {
-            m_renderer->OnResize(width, height);
+            m_renderResult = m_renderer->OnResize(width, height);
+            if (FAILED(m_renderResult)) m_running = false;
         }
     }
 

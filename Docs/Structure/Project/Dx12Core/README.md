@@ -24,7 +24,7 @@ BasicSample / EngineBenchmark → Engine ┐
 | Dx12Core | Device, CommandQueue, CommandListManager, DescriptorHeap, DescriptorHeapManager, SwapChain | Source/Dx12Core에서 DX12GameEngine::Dx12Core 제공. Common과 d3d12·dxgi·dxguid 공개 링크 |
 | Engine | Engine.cpp, Window.cpp, Renderer.cpp | 기존 앱의 창·루프·샘플 셰이더와 빌드별 기본값 유지 |
 
-[E01 빌드 계약](../../../Concepts/Dx12CoreTargets.md)은 타깃 분리만 다룬다. 다음 두 계약은 후속 구현 목표다.
+[E01 빌드 계약](../../../Concepts/Dx12CoreTargets.md)은 타깃 분리만 다룬다. E03은 엔진 측 검증을 통과했고 E04는 후속 목표다.
 
 **E03 프레임 계약**  슬롯 완료 확인 → Reset → 목록 획득·기록·제출 → Present 상태 보관 → Signal 성공 시에만 슬롯 기록. [큐](../../../../Source/Graphics/CommandQueue.cpp)의 실패가 정상 fence 값으로 보이지 않게 한다. 제출 전 취소와 제출 후 장치 오류를 구분한다. 완료값의 특수값은 [Microsoft 완료값 규약](https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12fence-getcompletedvalue), allocator 재사용은 [Reset 규약](https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12commandallocator-reset)을 참조한다.
 
@@ -37,7 +37,7 @@ BasicSample / EngineBenchmark → Engine ┐
 | E00 | 검토 완료 | [분리 근거와 한계](2026-12-29-E00-분리검토.md) | 정적 검토와 외부 실행 증거 구분 |
 | E01 | 엔진·[X01 로컬 통과](2026-12-29-E01-타깃분리.md#studio-x01) · 버전 고정 대기 · [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) | [API를 유지한 1+6+3개 소스 분리](2026-12-29-E01-타깃분리.md) | BasicSample·EngineBenchmark 및 독립 소비자 양 구성 빌드, cpp 중복 0, [독립 소비자 사용법](../../../Usage/Dx12Core.md) |
 | [E02](2026-12-30-E02-로그정책.md) | 엔진 검증 통과 · [#92](https://github.com/jiy12345/DX12GameEngine/issues/92) | E01 이후 Logger 초기화·출력에서 BuildConfig 분리 | Basic 기존 로그 유지, 외부 앱 자동 콘솔·파일 생성 없음 |
-| [E03](2026-12-30-E03-제출동기화.md) | [설계 리뷰](../../../Concepts/DX12/Commands/FrameSubmission.md) · [#93](https://github.com/jiy12345/DX12GameEngine/issues/93) | E02 이후 대기 상한·Signal 오류·목록 중단·종료 순서와 기존 호출부 동시 이관 | 실패 주입에서 잘못된 슬롯 진행·무한 대기 없음, X02 |
+| [E03](2026-12-30-E03-제출동기화.md) | [엔진 검증 통과](../../../Concepts/DX12/Commands/FrameSubmission.md) · X02 대기 · [#93](https://github.com/jiy12345/DX12GameEngine/issues/93) | E02 이후 대기 상한·Signal 오류·목록 중단·종료 순서와 기존 호출부 동시 이관 | 실패 주입에서 잘못된 슬롯 진행·무한 대기 없음, X02 |
 | E04 | 계획 | E03 이후 힙 ID·할당 세대 검사 | 이중 반환·타 힙·이전 세대 거부, X03 지연 반환 |
 | E05 | 계획 | E04 이후 외부 HWND와 기존 앱 회귀 확인 | X04와 Basic 표시·최소화·복원·종료 통과 |
 
