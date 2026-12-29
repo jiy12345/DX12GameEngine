@@ -71,7 +71,7 @@ GPU에 작업을 **제출하는 채널**입니다. 여러 Command List를 한꺼
 - ExecuteCommandLists()로 제출
 - FIFO 순서로 GPU 처리
 
-상세: [CommandQueue.md](./CommandQueue.md)
+상세: [CommandQueue.md](./CommandQueue.md) · [제출 실패와 fence 대기 상한](FrameSubmission.md) ([#93](https://github.com/jiy12345/DX12GameEngine/issues/93))
 
 ## 우편 시스템 비유
 
