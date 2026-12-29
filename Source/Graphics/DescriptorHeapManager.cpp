@@ -4,6 +4,9 @@
  */
 
 #include "DescriptorHeapManager.h"
+#ifdef DX12_DESCRIPTOR_TESTS
+#include <DescriptorFaults.h>
+#endif
 #include <Utils/Logger.h>
 
 namespace DX12GameEngine
@@ -114,35 +117,27 @@ namespace DX12GameEngine
         return m_samplerHeap->Allocate();
     }
 
-    void DescriptorHeapManager::FreeRtv(const DescriptorHandle& handle)
+    bool DescriptorHeapManager::FreeRtv(const DescriptorHandle& handle)
     {
-        if (m_initialized && m_rtvHeap)
-        {
-            m_rtvHeap->Free(handle);
-        }
+#ifdef DX12_DESCRIPTOR_TESTS
+        ++DescriptorFaults::rtvReturns;
+        if (DescriptorFaults::rejectRtv) return false;
+#endif
+        return m_initialized && m_rtvHeap && m_rtvHeap->Free(handle);
     }
 
-    void DescriptorHeapManager::FreeDsv(const DescriptorHandle& handle)
+    bool DescriptorHeapManager::FreeDsv(const DescriptorHandle& handle)
     {
-        if (m_initialized && m_dsvHeap)
-        {
-            m_dsvHeap->Free(handle);
-        }
+        return m_initialized && m_dsvHeap && m_dsvHeap->Free(handle);
     }
 
-    void DescriptorHeapManager::FreeCbvSrvUav(const DescriptorHandle& handle)
+    bool DescriptorHeapManager::FreeCbvSrvUav(const DescriptorHandle& handle)
     {
-        if (m_initialized && m_cbvSrvUavHeap)
-        {
-            m_cbvSrvUavHeap->Free(handle);
-        }
+        return m_initialized && m_cbvSrvUavHeap && m_cbvSrvUavHeap->Free(handle);
     }
 
-    void DescriptorHeapManager::FreeSampler(const DescriptorHandle& handle)
+    bool DescriptorHeapManager::FreeSampler(const DescriptorHandle& handle)
     {
-        if (m_initialized && m_samplerHeap)
-        {
-            m_samplerHeap->Free(handle);
-        }
+        return m_initialized && m_samplerHeap && m_samplerHeap->Free(handle);
     }
 }

@@ -28,6 +28,8 @@ namespace DX12GameEngine
         D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle;
         D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle;  // 셰이더 비가시적 힙은 무효
         uint32_t heapIndex;
+        uint64_t heapId = 0;      // 0은 아직 발급되지 않은 힙
+        uint64_t generation = 0;  // 같은 슬롯을 재할당할 때마다 증가
 
         DescriptorHandle()
             : cpuHandle{}
@@ -36,6 +38,7 @@ namespace DX12GameEngine
         {
         }
 
+        /// 기본 핸들 검사만 수행한다. 현재 할당 여부는 소유 힙의 IsLive로 확인한다.
         bool IsValid() const { return heapIndex != UINT32_MAX; }
         bool IsShaderVisible() const { return gpuHandle.ptr != 0; }
     };
@@ -75,11 +78,14 @@ namespace DX12GameEngine
          */
         DescriptorHandle Allocate();
 
+        /// 이 힙에서 현재 할당 중인 슬롯과 세대가 일치하는지 검사한다.
+        [[nodiscard]] bool IsLive(const DescriptorHandle& handle) const;
+
         /**
-         * @brief 디스크립터 해제
+         * @brief GPU 사용 완료를 확인한 호출자가 디스크립터를 반환한다.
          * @param handle 해제할 디스크립터 핸들
          */
-        void Free(const DescriptorHandle& handle);
+        [[nodiscard]] bool Free(const DescriptorHandle& handle);
 
         /**
          * @brief 특정 인덱스의 CPU 핸들 가져오기
@@ -135,6 +141,15 @@ namespace DX12GameEngine
 
         D3D12_CPU_DESCRIPTOR_HANDLE m_cpuStartHandle;
         D3D12_GPU_DESCRIPTOR_HANDLE m_gpuStartHandle;
+
+        struct Slot
+        {
+            uint64_t generation = 0;
+            bool allocated = false;
+        };
+
+        uint64_t m_heapId = 0;
+        std::vector<Slot> m_slots;
 
         // 프리 리스트 (사용 가능한 인덱스)
         std::queue<uint32_t> m_freeIndices;

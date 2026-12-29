@@ -126,7 +126,7 @@ namespace DX12GameEngine
         /**
          * @brief RTV 해제
          */
-        void ReleaseRenderTargetViews();
+        [[nodiscard]] bool ReleaseRenderTargetViews();
 
         /**
          * @brief HLSL 셰이더 컴파일
@@ -173,6 +173,7 @@ namespace DX12GameEngine
         // 상태
         bool m_initialized;
         bool m_stopping = false;
+        bool m_rtvReleaseFailed = false;
         bool m_shutdownAttempted = false;
         int m_width;
         int m_height;
