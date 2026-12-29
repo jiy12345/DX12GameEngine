@@ -13,3 +13,9 @@ endforeach()
 
 add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE DX12GameEngine::Dx12Core)
+
+enable_testing()
+add_test(NAME Consumer COMMAND consumer)
+add_executable(external_logging WIN32 ../Logging.cpp)
+target_link_libraries(external_logging PRIVATE DX12GameEngine::Dx12Core)
+add_test(NAME ExternalLogging COMMAND external_logging)

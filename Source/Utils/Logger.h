@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <atomic>
+#include <filesystem>
 #include <string>
 #include <format>
 #include <mutex>
@@ -26,6 +28,16 @@ namespace DX12GameEngine
         Warning,    // 경고
         Error,      // 오류
         Fatal       // 치명적 오류
+    };
+
+    /// 실행 파일이 지정하는 로그 정책. 기본 설정은 콘솔과 파일을 만들지 않는다.
+    struct LoggerDesc
+    {
+        LogLevel minLevel = LogLevel::Warning;
+        bool logToConsole = false;
+        bool logToFile = false;
+        std::filesystem::path logDirectory;
+        std::wstring filePrefix = L"Engine";
     };
 
     /**
@@ -60,11 +72,9 @@ namespace DX12GameEngine
 
         /**
          * @brief 로거 초기화
-         * @param minLevel 최소 로그 레벨 (이 레벨 이상만 출력)
-         * @param logToFile 파일 출력 활성화 여부
-         * @param logFilePrefix 로그 파일 접두사 (기본값: "Engine", 실제 파일명: Engine_2026-01-20_22-30-15.log)
+         * @param desc 초기화 시 복사할 출력 설정
          */
-        void Initialize(LogLevel minLevel, bool logToFile = true, const std::wstring& logFilePrefix = L"Engine");
+        void Initialize(const LoggerDesc& desc = {});
 
         /**
          * @brief 로거 종료
@@ -143,7 +153,9 @@ namespace DX12GameEngine
     private:
         std::mutex m_mutex;
         std::wofstream m_logFile;
-        LogLevel m_minLevel = LogLevel::Trace;
+        std::atomic<LogLevel> m_minLevel{LogLevel::Warning};
+        bool m_logToConsole = false;
+        bool m_ownsConsole = false;
         bool m_initialized = false;
         bool m_logToFile = false;
     };

@@ -63,3 +63,12 @@ endif()
 
 # IDE에서 폴더 구조 사용
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
+option(DX12_ENGINE_TESTS "Build engine policy tests" OFF)
+if(DX12_ENGINE_TESTS)
+    enable_testing()
+    add_executable(engine_logging WIN32 Tests/Logging.cpp)
+    target_compile_definitions(engine_logging PRIVATE TEST_ENGINE_POLICY)
+    target_link_libraries(engine_logging PRIVATE DX12GameEngine::Engine)
+    add_test(NAME EngineLogging COMMAND engine_logging)
+endif()

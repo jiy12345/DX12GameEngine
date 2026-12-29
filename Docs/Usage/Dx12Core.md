@@ -38,4 +38,4 @@ foreach ($cfg in 'Debug', 'Release') {
 
 ## 제약
 
-이 검사는 GPU나 창을 초기화하지 않는다. Studio X01은 별도로 확인한다. Source 전체가 include 경로이므로 외부 코드에서는 Core/Engine.h, Core/BuildConfig.h, Platform/Window.h, Graphics/Renderer.h를 직접 포함하지 않는다. Logger의 BuildConfig 의존은 E02에서 다룬다.
+이 검사는 GPU나 창을 초기화하지 않는다. Studio X01은 별도로 확인한다. Source 전체가 include 경로이므로 외부 코드에서는 Core/Engine.h, Core/BuildConfig.h, Platform/Window.h, Graphics/Renderer.h를 직접 포함하지 않는다. E02부터 Logger::Get().Initialize(LoggerDesc{})는 콘솔과 파일을 만들지 않는다. [로그 정책](../Concepts/LoggerPolicy.md)을 참고한다.

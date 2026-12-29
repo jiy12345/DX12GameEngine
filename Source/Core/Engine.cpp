@@ -5,7 +5,7 @@
 
 #include "Engine.h"
 #include <Graphics/Renderer.h>
-#include <Utils/Logger.h>
+#include "EngineLogging.h"
 
 namespace DX12GameEngine
 {
@@ -23,10 +23,7 @@ namespace DX12GameEngine
     bool Engine::Initialize(const EngineDesc& desc)
     {
         // 0. 로거 초기화 (가장 먼저)
-        Logger::Get().Initialize(
-            BUILD_DEFAULT(MinLogLevel),
-            BUILD_DEFAULT(LogToFile)
-        );
+        Logger::Get().Initialize(MakeEngineLoggerDesc());
 
         if (m_initialized)
         {
