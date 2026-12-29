@@ -73,17 +73,17 @@ namespace DX12GameEngine
 
         /**
          * @brief 화면에 표시 (Present)
-         * @return 성공 시 true
+         * @return DXGI 호출 결과
          */
-        bool Present();
+        [[nodiscard]] HRESULT Present();
 
         /**
          * @brief 리사이즈 처리
          * @param width 새 너비
          * @param height 새 높이
-         * @return 성공 시 true
+         * @return DXGI 호출 결과
          */
-        bool Resize(uint32_t width, uint32_t height);
+        [[nodiscard]] HRESULT Resize(uint32_t width, uint32_t height);
 
         /**
          * @brief 현재 백 버퍼 인덱스 가져오기

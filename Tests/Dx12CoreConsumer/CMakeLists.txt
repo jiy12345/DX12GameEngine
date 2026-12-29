@@ -19,3 +19,11 @@ add_test(NAME Consumer COMMAND consumer)
 add_executable(external_logging WIN32 ../Logging.cpp)
 target_link_libraries(external_logging PRIVATE DX12GameEngine::Dx12Core)
 add_test(NAME ExternalLogging COMMAND external_logging)
+
+# 실패 주입은 이 독립 테스트 빌드에서만 활성화한다.
+target_compile_definitions(Dx12Core PRIVATE DX12_FRAME_TESTS)
+target_include_directories(Dx12Core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+add_executable(submissions Submissions.cpp)
+target_link_libraries(submissions PRIVATE DX12GameEngine::Dx12Core)
+add_test(NAME Submissions COMMAND submissions)
+set_tests_properties(Submissions PROPERTIES TIMEOUT 30)

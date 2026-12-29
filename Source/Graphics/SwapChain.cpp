@@ -114,11 +114,11 @@ namespace DX12GameEngine
         return true;
     }
 
-    bool SwapChain::Present()
+    HRESULT SwapChain::Present()
     {
         if (!m_initialized)
         {
-            return false;
+            return E_UNEXPECTED;
         }
 
         UINT syncInterval = m_vsync ? 1 : 0;
@@ -145,41 +145,40 @@ namespace DX12GameEngine
                           L"Present failed (HRESULT: {:#x})",
                           static_cast<uint32_t>(hr));
             }
-            return false;
+            return hr;
         }
 
-        return true;
+        return hr;
     }
 
-    bool SwapChain::Resize(uint32_t width, uint32_t height)
+    HRESULT SwapChain::Resize(uint32_t width, uint32_t height)
     {
         if (!m_initialized)
         {
-            return false;
+            return E_UNEXPECTED;
         }
 
         if (width == 0 || height == 0)
         {
             LOG_WARNING(LogCategory::Renderer, L"SwapChain::Resize - invalid size ({}x{})", width, height);
-            return false;
+            return E_INVALIDARG;
         }
 
-        if (width == m_width && height == m_height)
+        if (width == m_width && height == m_height && m_backBuffers[0])
         {
-            return true;  // 크기 변경 없음
+            return S_OK;  // 크기 변경 없음
         }
 
         LOG_INFO(LogCategory::Renderer, L"Resizing SwapChain: {}x{} -> {}x{}",
                  m_width, m_height, width, height);
 
-        // 백 버퍼 해제 (리사이즈 전에 모든 참조 해제 필요)
-        ReleaseBackBuffers();
-
         // 스왑체인 리사이즈
         DXGI_SWAP_CHAIN_DESC1 desc;
-        m_swapChain->GetDesc1(&desc);
+        HRESULT hr = m_swapChain->GetDesc1(&desc);
+        if (FAILED(hr)) return hr;
 
-        HRESULT hr = m_swapChain->ResizeBuffers(
+        ReleaseBackBuffers();
+        hr = m_swapChain->ResizeBuffers(
             kBackBufferCount,
             width,
             height,
@@ -191,21 +190,21 @@ namespace DX12GameEngine
             LOG_ERROR(LogCategory::Renderer,
                       L"Failed to resize SwapChain (HRESULT: {:#x})",
                       static_cast<uint32_t>(hr));
-            return false;
+            return hr;
         }
-
-        m_width = width;
-        m_height = height;
 
         // 새 백 버퍼 획득
         if (!AcquireBackBuffers())
         {
-            return false;
+            ReleaseBackBuffers();
+            return E_FAIL;
         }
 
+        m_width = width;
+        m_height = height;
         LOG_INFO(LogCategory::Renderer, L"SwapChain resized to {}x{}", m_width, m_height);
 
-        return true;
+        return S_OK;
     }
 
     uint32_t SwapChain::GetCurrentBackBufferIndex() const

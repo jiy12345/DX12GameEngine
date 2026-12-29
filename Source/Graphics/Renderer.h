@@ -81,7 +81,7 @@ namespace DX12GameEngine
         /**
          * @brief 프레임 시작
          */
-        void BeginFrame();
+        [[nodiscard]] HRESULT BeginFrame();
 
         /**
          * @brief 렌더링 수행
@@ -91,14 +91,17 @@ namespace DX12GameEngine
         /**
          * @brief 프레임 종료
          */
-        void EndFrame();
+        [[nodiscard]] HRESULT EndFrame();
+
+        /// 신규 제출을 막고 마지막 GPU 작업까지 기다린다. 실패하면 재시도할 수 있다.
+        [[nodiscard]] HRESULT Shutdown(DWORD timeoutMs = 5000);
 
         /**
          * @brief 윈도우 리사이즈 처리
          * @param width 새 너비
          * @param height 새 높이
          */
-        void OnResize(int width, int height);
+        [[nodiscard]] HRESULT OnResize(int width, int height);
 
         /**
          * @brief 현재 백 버퍼의 RTV 핸들 가져오기
@@ -169,6 +172,8 @@ namespace DX12GameEngine
 
         // 상태
         bool m_initialized;
+        bool m_stopping = false;
+        bool m_shutdownAttempted = false;
         int m_width;
         int m_height;
     };

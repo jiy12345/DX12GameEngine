@@ -50,21 +50,15 @@ namespace DX12GameEngine
         void ExecuteCommandLists(ID3D12CommandList* const* commandLists, uint32_t count);
 
         /**
-         * @brief GPU에 시그널 전송
-         * @return 시그널된 Fence 값
+         * @brief 성공한 신호만 기록한다. 실패 시 outValue는 0이다.
          */
-        uint64_t Signal();
+        [[nodiscard]] HRESULT Signal(uint64_t& outValue);
 
-        /**
-         * @brief 특정 Fence 값까지 CPU 대기
-         * @param fenceValue 대기할 Fence 값
-         */
-        void WaitForFenceValue(uint64_t fenceValue);
+        /// 단일 대기자용. INFINITE는 허용하지 않으며 0은 즉시 검사한다.
+        [[nodiscard]] HRESULT WaitForFenceValue(uint64_t required, DWORD timeoutMs);
 
-        /**
-         * @brief 모든 GPU 작업 완료 대기
-         */
-        void Flush();
+        /// 종료 전 호출자가 성공을 확인한 뒤 GPU 자원을 해제해야 한다.
+        [[nodiscard]] HRESULT Flush(DWORD timeoutMs);
 
         /**
          * @brief 현재 Fence 값 조회
@@ -74,9 +68,9 @@ namespace DX12GameEngine
 
         /**
          * @brief GPU가 완료한 Fence 값 조회
-         * @return GPU가 완료한 Fence 값
+         * @return 장치 제거 시 DXGI_ERROR_DEVICE_REMOVED
          */
-        uint64_t GetCompletedFenceValue() const;
+        [[nodiscard]] HRESULT GetCompletedFenceValue(uint64_t& outValue) const;
 
         /**
          * @brief 커맨드 큐 가져오기

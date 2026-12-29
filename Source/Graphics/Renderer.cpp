@@ -14,6 +14,8 @@
 
 namespace DX12GameEngine
 {
+    static constexpr DWORD kGpuTimeoutMs = 5000;
+
     Renderer::Renderer()
         : m_vertexBufferView{}
         , m_commandList(nullptr)
@@ -25,8 +27,33 @@ namespace DX12GameEngine
 
     Renderer::~Renderer()
     {
+        // Engine은 소멸 전 Shutdown을 확인한다. 독립 사용 중에도 미완료 자원을 해제하지 않는다.
+        if (m_initialized && (m_shutdownAttempted || FAILED(Shutdown())))
+        {
+            LOG_ERROR(LogCategory::Renderer, L"GPU completion unknown; retaining resources until process exit");
+            m_vertexBuffer.Detach();
+            m_pipelineState.Detach();
+            m_rootSignature.Detach();
+            (void)m_descriptorHeapManager.release();
+            (void)m_swapChain.release();
+            (void)m_commandListManager.release();
+            (void)m_commandQueue.release();
+            (void)m_device.release();
+            return;
+        }
         ReleaseRenderTargetViews();
-        // unique_ptr이 자동으로 정리
+    }
+
+    HRESULT Renderer::Shutdown(DWORD timeoutMs)
+    {
+        m_stopping = true;
+        if (!m_initialized) return S_OK;
+        m_shutdownAttempted = true;
+        const HRESULT hr = m_commandQueue->Flush(timeoutMs);
+        if (FAILED(hr)) return hr;
+        m_initialized = false;
+        ReleaseRenderTargetViews();
+        return S_OK;
     }
 
     bool Renderer::Initialize(HWND hwnd, int width, int height, const RendererDesc& desc)
@@ -37,6 +64,7 @@ namespace DX12GameEngine
             return true;
         }
 
+        if (m_stopping) return false;
         LOG_INFO(LogCategory::Renderer, L"Initializing renderer...");
 
         m_width = width;
@@ -58,10 +86,7 @@ namespace DX12GameEngine
             return false;
         }
 
-        // CommandQueue 동기화 테스트
-        uint64_t fenceValue = m_commandQueue->Signal();
-        m_commandQueue->WaitForFenceValue(fenceValue);
-        LOG_INFO(LogCategory::Renderer, L"CommandQueue fence synchronization test passed (value: {})", fenceValue);
+        if (FAILED(m_commandQueue->Flush(kGpuTimeoutMs))) return false;
 
         // CommandListManager 초기화
         m_commandListManager = std::make_unique<CommandListManager>();
@@ -167,15 +192,17 @@ namespace DX12GameEngine
         return m_rtvHandles[index].cpuHandle;
     }
 
-    void Renderer::BeginFrame()
+    HRESULT Renderer::BeginFrame()
     {
-        // CommandListManager 프레임 시작
-        m_commandListManager->BeginFrame(
-            m_commandQueue->GetFence(),
-            m_commandQueue->GetFenceEvent());
-
-        // 커맨드 리스트 획득
-        m_commandList = m_commandListManager->GetCommandList();
+        if (!m_initialized || m_stopping) return E_UNEXPECTED;
+        HRESULT hr = m_commandListManager->BeginFrame(*m_commandQueue, kGpuTimeoutMs);
+        if (FAILED(hr)) return hr;
+        hr = m_commandListManager->AcquireList(&m_commandList);
+        if (FAILED(hr))
+        {
+            m_commandListManager->AbortFrame();
+            return hr;
+        }
 
         // 백 버퍼 상태 전환: PRESENT → RENDER_TARGET
         ID3D12Resource* backBuffer = m_swapChain->GetCurrentBackBuffer();
@@ -201,10 +228,12 @@ namespace DX12GameEngine
         // 렌더 타겟 설정
         D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = GetCurrentRtvHandle();
         m_commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
+        return S_OK;
     }
 
     void Renderer::RenderFrame()
     {
+        if (m_stopping || !m_commandList) return;
         // 렌더 타겟 클리어 (Cornflower Blue)
         const float clearColor[] = { 0.39f, 0.58f, 0.93f, 1.0f };
         m_commandList->ClearRenderTargetView(GetCurrentRtvHandle(), clearColor, 0, nullptr);
@@ -217,8 +246,9 @@ namespace DX12GameEngine
         m_commandList->DrawInstanced(3, 1, 0, 0);
     }
 
-    void Renderer::EndFrame()
+    HRESULT Renderer::EndFrame()
     {
+        if (!m_commandList || m_stopping) return E_UNEXPECTED;
         // 백 버퍼 상태 전환: RENDER_TARGET → PRESENT
         ID3D12Resource* backBuffer = m_swapChain->GetCurrentBackBuffer();
         D3D12_RESOURCE_BARRIER barrier = {};
@@ -230,7 +260,13 @@ namespace DX12GameEngine
         m_commandList->ResourceBarrier(1, &barrier);
 
         // 커맨드 리스트 닫기
-        m_commandList->Close();
+        HRESULT hr = m_commandList->Close();
+        if (FAILED(hr))
+        {
+            m_commandListManager->AbortFrame(true);
+            m_commandList = nullptr;
+            return hr;
+        }
 
         // 커맨드 리스트 실행
         ID3D12CommandList* commandLists[] = { m_commandList };
@@ -240,42 +276,29 @@ namespace DX12GameEngine
         m_commandListManager->ReturnCommandList(m_commandList);
         m_commandList = nullptr;
 
-        // Present
-        m_swapChain->Present();
-
-        // Fence 시그널 및 CommandListManager 프레임 종료
-        uint64_t fenceValue = m_commandQueue->Signal();
-        m_commandListManager->EndFrame(fenceValue);
+        const HRESULT present = m_swapChain->Present();
+        hr = m_commandListManager->FinishSubmission(present);
+        if (FAILED(hr)) m_stopping = true;
+        return hr;
     }
 
-    void Renderer::OnResize(int width, int height)
+    HRESULT Renderer::OnResize(int width, int height)
     {
-        if (!m_initialized)
-        {
-            return;
-        }
+        if (!m_initialized || width <= 0 || height <= 0) return S_FALSE;
+        if (m_stopping || m_commandList) return E_UNEXPECTED;
+        if (width == m_width && height == m_height) return S_OK;
 
-        if (width == m_width && height == m_height)
-        {
-            return;
-        }
-
-        // GPU 작업 완료 대기 (리사이즈 전 필수)
-        m_commandQueue->Flush();
-
+        HRESULT hr = m_commandQueue->Flush(kGpuTimeoutMs);
+        if (FAILED(hr)) return hr;
+        m_stopping = true;
+        ReleaseRenderTargetViews();
+        hr = m_swapChain->Resize(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
+        if (FAILED(hr)) return hr;
+        if (!CreateRenderTargetViews()) return E_FAIL;
         m_width = width;
         m_height = height;
-
-        // RTV 해제 (SwapChain 리사이즈 전 백 버퍼 참조 제거)
-        ReleaseRenderTargetViews();
-
-        // SwapChain 리사이즈
-        m_swapChain->Resize(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
-
-        // RTV 재생성
-        CreateRenderTargetViews();
-
-        LOG_INFO(LogCategory::Renderer, L"Renderer resized ({}x{})", m_width, m_height);
+        m_stopping = false;
+        return S_OK;
     }
 
     ComPtr<ID3DBlob> Renderer::CompileShader(const std::wstring& filename,

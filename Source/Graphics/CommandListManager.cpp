@@ -4,6 +4,10 @@
  */
 
 #include "CommandListManager.h"
+#include "CommandQueue.h"
+#ifdef DX12_FRAME_TESTS
+#include <FrameFaults.h>
+#endif
 #include <Utils/Logger.h>
 
 namespace DX12GameEngine
@@ -64,7 +68,7 @@ namespace DX12GameEngine
         // 초기 CommandList 풀 생성
         for (uint32_t i = 0; i < initialListCount; i++)
         {
-            CreateNewCommandList();
+            if (FAILED(CreateNewCommandList())) return false;
         }
 
         LOG_INFO(LogCategory::Renderer,
@@ -79,127 +83,94 @@ namespace DX12GameEngine
         return true;
     }
 
-    void CommandListManager::BeginFrame(ID3D12Fence* fence, HANDLE fenceEvent)
+    HRESULT CommandListManager::BeginFrame(CommandQueue& queue, DWORD timeoutMs)
     {
-        if (!m_initialized)
+        if (!m_initialized || m_phase != Phase::Idle || queue.GetType() != m_type ||
+            (m_queue && m_queue != &queue)) return E_UNEXPECTED;
+
+        HRESULT hr = queue.WaitForFenceValue(m_fenceValues[m_currentFrameIndex], timeoutMs);
+        if (FAILED(hr)) return hr;
+#ifdef DX12_FRAME_TESTS
+        ++FrameFaults::resets;
+#endif
+        hr = m_allocators[m_currentFrameIndex]->Reset();
+        if (FAILED(hr)) return hr;
+        m_queue = &queue;
+        m_phase = Phase::Recording;
+        return S_OK;
+    }
+
+    HRESULT CommandListManager::AcquireList(ID3D12GraphicsCommandList** outBorrowed,
+                                             ID3D12PipelineState* pipelineState)
+    {
+        if (!outBorrowed) return E_POINTER;
+        *outBorrowed = nullptr;
+        if (m_phase != Phase::Recording || m_borrowed != SIZE_MAX) return E_UNEXPECTED;
+        if (m_availableIndices.empty())
         {
-            LOG_ERROR(LogCategory::Renderer, L"CommandListManager::BeginFrame - not initialized");
-            return;
+            HRESULT hr = CreateNewCommandList();
+            if (FAILED(hr)) return hr;
         }
 
-        if (!fence)
-        {
-            LOG_ERROR(LogCategory::Renderer, L"CommandListManager::BeginFrame - fence is null");
-            return;
-        }
+        m_borrowed = m_availableIndices.front();
+        m_availableIndices.pop();
+        auto* list = m_commandListPool[m_borrowed].Get();
+#ifdef DX12_FRAME_TESTS
+        if (FrameFaults::acquire) return E_FAIL;
+#endif
+        HRESULT hr = list->Reset(GetCurrentAllocator(), pipelineState);
+        if (FAILED(hr)) return hr;
+        m_recordingList = true;
+        *outBorrowed = list;
+        return S_OK;
+    }
 
-        // 현재 프레임의 Allocator가 GPU에서 완료되었는지 확인
-        uint64_t completedValue = fence->GetCompletedValue();
-        uint64_t requiredValue = m_fenceValues[m_currentFrameIndex];
-
-        if (completedValue < requiredValue)
+    void CommandListManager::AbortFrame(bool closeAttempted)
+    {
+        if (m_phase != Phase::Recording) return;
+        if (m_borrowed != SIZE_MAX)
         {
-            // GPU가 아직 이 Allocator를 사용 중 - 대기
-            HRESULT hr = fence->SetEventOnCompletion(requiredValue, fenceEvent);
-            if (FAILED(hr))
+            if (m_recordingList && !closeAttempted)
             {
-                LOG_ERROR(LogCategory::Renderer,
-                          L"Failed to set fence event (HRESULT: {:#x})",
-                          static_cast<uint32_t>(hr));
-                return;
+                // 외부 참조가 남아 있어도 allocator에 열린 목록을 남기지 않는다.
+                (void)m_commandListPool[m_borrowed]->Close();
             }
-
-            WaitForSingleObject(fenceEvent, INFINITE);
-            LOG_DEBUG(LogCategory::Renderer,
-                      L"Waited for frame {} fence (value: {})",
-                      m_currentFrameIndex, requiredValue);
+            m_recordingList = false;
+            m_commandListPool[m_borrowed].Reset();
+            m_borrowed = SIZE_MAX;
         }
+        m_phase = Phase::Idle;
+    }
 
-        // Allocator Reset
-        HRESULT hr = m_allocators[m_currentFrameIndex]->Reset();
-        if (FAILED(hr))
-        {
-            LOG_ERROR(LogCategory::Renderer,
-                      L"Failed to reset CommandAllocator[{}] (HRESULT: {:#x})",
-                      m_currentFrameIndex, static_cast<uint32_t>(hr));
-        }
+    void CommandListManager::ReturnCommandList(ID3D12GraphicsCommandList* borrowed)
+    {
+        if (m_phase != Phase::Recording || m_borrowed == SIZE_MAX ||
+            m_commandListPool[m_borrowed].Get() != borrowed) return;
+
+        m_availableIndices.push(m_borrowed);
+        m_borrowed = SIZE_MAX;
+        m_recordingList = false;
+        m_beforeSubmit = m_queue->GetCurrentFenceValue();
+        m_phase = Phase::Submitted;
     }
 
     void CommandListManager::EndFrame(uint64_t fenceValue)
     {
-        if (!m_initialized)
-        {
-            return;
-        }
-
-        // 현재 프레임의 Fence 값 기록
+        if (m_phase != Phase::Submitted || fenceValue <= m_beforeSubmit ||
+            fenceValue > m_queue->GetCurrentFenceValue()) return;
         m_fenceValues[m_currentFrameIndex] = fenceValue;
-
-        // 다음 프레임으로 이동
         m_currentFrameIndex = (m_currentFrameIndex + 1) % kMaxFramesInFlight;
+        m_phase = Phase::Idle;
     }
 
-    ID3D12GraphicsCommandList* CommandListManager::GetCommandList(ID3D12PipelineState* pipelineState)
+    HRESULT CommandListManager::FinishSubmission(HRESULT presentResult)
     {
-        if (!m_initialized)
-        {
-            LOG_ERROR(LogCategory::Renderer, L"CommandListManager::GetCommandList - not initialized");
-            return nullptr;
-        }
-
-        size_t index;
-
-        if (m_availableIndices.empty())
-        {
-            // 풀에 사용 가능한 CommandList가 없으면 새로 생성
-            index = CreateNewCommandList();
-            LOG_DEBUG(LogCategory::Renderer, L"Created new CommandList (pool size: {})",
-                      m_commandListPool.size());
-        }
-        else
-        {
-            // 풀에서 가져오기
-            index = m_availableIndices.front();
-            m_availableIndices.pop();
-        }
-
-        auto* commandList = m_commandListPool[index].Get();
-        auto* allocator = m_allocators[m_currentFrameIndex].Get();
-
-        // CommandList Reset (현재 프레임의 Allocator와 연결)
-        HRESULT hr = commandList->Reset(allocator, pipelineState);
-        if (FAILED(hr))
-        {
-            LOG_ERROR(LogCategory::Renderer,
-                      L"Failed to reset CommandList (HRESULT: {:#x})",
-                      static_cast<uint32_t>(hr));
-            // 실패 시 다시 풀에 반환
-            m_availableIndices.push(index);
-            return nullptr;
-        }
-
-        return commandList;
-    }
-
-    void CommandListManager::ReturnCommandList(ID3D12GraphicsCommandList* commandList)
-    {
-        if (!commandList)
-        {
-            return;
-        }
-
-        // 풀에서 해당 CommandList의 인덱스 찾기
-        for (size_t i = 0; i < m_commandListPool.size(); i++)
-        {
-            if (m_commandListPool[i].Get() == commandList)
-            {
-                m_availableIndices.push(i);
-                return;
-            }
-        }
-
-        LOG_WARNING(LogCategory::Renderer,
-                    L"ReturnCommandList - CommandList not found in pool");
+        if (m_phase != Phase::Submitted) return E_UNEXPECTED;
+        uint64_t value = 0;
+        HRESULT hr = m_queue->Signal(value);
+        if (FAILED(hr)) return hr;
+        EndFrame(value);
+        return presentResult;
     }
 
     ID3D12CommandAllocator* CommandListManager::GetCurrentAllocator() const
@@ -211,7 +182,7 @@ namespace DX12GameEngine
         return m_allocators[m_currentFrameIndex].Get();
     }
 
-    size_t CommandListManager::CreateNewCommandList()
+    HRESULT CommandListManager::CreateNewCommandList()
     {
         ComPtr<ID3D12GraphicsCommandList> commandList;
 
@@ -228,16 +199,26 @@ namespace DX12GameEngine
             LOG_ERROR(LogCategory::Renderer,
                       L"Failed to create CommandList (HRESULT: {:#x})",
                       static_cast<uint32_t>(hr));
-            return SIZE_MAX;
+            return hr;
         }
 
         // 생성 직후 Close (Initial 상태로)
-        commandList->Close();
+        hr = commandList->Close();
+        if (FAILED(hr)) return hr;
 
         size_t index = m_commandListPool.size();
+        for (size_t i = 0; i < index; ++i)
+        {
+            if (!m_commandListPool[i])
+            {
+                m_commandListPool[i] = commandList;
+                m_availableIndices.push(i);
+                return S_OK;
+            }
+        }
         m_commandListPool.push_back(commandList);
         m_availableIndices.push(index);
 
-        return index;
+        return S_OK;
     }
 }

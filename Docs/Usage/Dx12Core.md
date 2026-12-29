@@ -2,7 +2,7 @@
 
 ## 목차
 
-[연결](#연결) · [검증](#검증) · [제약](#제약)
+[연결](#연결) · [검증](#검증) · [E03 제출](#e03-제출) · [제약](#제약)
 
 ## 연결
 
@@ -36,6 +36,45 @@ foreach ($cfg in 'Debug', 'Release') {
 
 정상 실행하면 Device와 CommandQueue의 생성자·소멸자를 호출하고 출력 없이 0으로 종료한다. [E01 기록](../Structure/Project/Dx12Core/2026-12-29-E01-타깃분리.md)에 구성별 결과와 링크 입력 검사 방법이 있다.
 
+## E03 제출
+
+[#93](https://github.com/jiy12345/DX12GameEngine/issues/93)에서 기존 정수 Signal과 인수 없는 Flush를 교체했다. DIRECT 큐와 목록 관리자를 한 스레드에서 사용하고 같은 큐를 유지한다. 아래 함수는 빈 목록을 제출한다. 반환한 finalValue는 신호 성공 시에만 유효하다.
+
+~~~cpp
+HRESULT SubmitEmpty(DX12GameEngine::CommandQueue& queue,
+                    DX12GameEngine::CommandListManager& lists,
+                    uint64_t& finalValue)
+{
+    finalValue = 0;
+    HRESULT hr = lists.BeginFrame(queue, 3000);
+    if (FAILED(hr)) return hr;
+    ID3D12GraphicsCommandList* list = nullptr;
+    hr = lists.AcquireList(&list);
+    if (FAILED(hr)) {
+        lists.AbortFrame();
+        return hr;
+    }
+    hr = list->Close();
+    if (FAILED(hr)) {
+        lists.AbortFrame(true);
+        return hr;
+    }
+    ID3D12CommandList* batch[] = {list};
+    queue.ExecuteCommandLists(batch, 1);
+    lists.ReturnCommandList(list);
+    hr = queue.Signal(finalValue);
+    if (FAILED(hr)) return hr;
+    lists.EndFrame(finalValue);
+    return S_OK;
+}
+~~~
+
+표시 앱은 ReturnCommandList 뒤에 Present 결과를 보관하고 Signal과 EndFrame 대신 lists.FinishSubmission(presentResult)를 호출할 수 있다. 신호 오류가 우선하며 표시 오류가 있어도 신호 성공 시 슬롯을 기록한다. 신호 실패 후 제출한 자원을 보존하고 같은 큐에서 후속 신호로 경계를 확보한다. 제출 뒤 AbortFrame으로 슬롯을 되돌리지 않는다.
+
+마지막 제출 후 queue.WaitForFenceValue(finalValue, 3000)과 queue.GetCompletedFenceValue(completed)가 모두 성공하고 completed가 finalValue 이상인지 확인한다. 종료 직전 신규 제출을 차단하고 queue.Flush(3000)의 성공을 확인한다. 시간 초과 시 객체를 즉시 파괴하지 말고 소유자가 보존한 상태에서 재시도한다. 큐 소멸자는 기다리지 않는다.
+
+[제출 테스트](../../Tests/Dx12CoreConsumer/Submissions.cpp)는 위의 consumer와 별도다. 전체 테스트 빌드와 실패 사례는 [E03 기록](../Structure/Project/Dx12Core/2026-12-30-E03-제출동기화.md)을 따른다.
+
 ## 제약
 
-이 검사는 GPU나 창을 초기화하지 않는다. Studio X01은 별도로 확인한다. Source 전체가 include 경로이므로 외부 코드에서는 Core/Engine.h, Core/BuildConfig.h, Platform/Window.h, Graphics/Renderer.h를 직접 포함하지 않는다. E02부터 Logger::Get().Initialize(LoggerDesc{})는 콘솔과 파일을 만들지 않는다. [로그 정책](../Concepts/LoggerPolicy.md)을 참고한다.
+최소 consumer는 GPU나 창을 초기화하지 않는다. Submissions는 실제 GPU를 사용한다. Studio X01은 별도로 확인한다. Source 전체가 include 경로이므로 외부 코드에서는 Core/Engine.h, Core/BuildConfig.h, Platform/Window.h, Graphics/Renderer.h를 직접 포함하지 않는다. E02부터 Logger::Get().Initialize(LoggerDesc{})는 콘솔과 파일을 만들지 않는다. [로그 정책](../Concepts/LoggerPolicy.md)을 참고한다.
