@@ -38,8 +38,8 @@ BasicSample / EngineBenchmark → Engine ┐
 | E01 | 엔진·[X01 로컬 통과](2026-12-29-E01-타깃분리.md#studio-x01) · 버전 고정 대기 · [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) | [API를 유지한 1+6+3개 소스 분리](2026-12-29-E01-타깃분리.md) | BasicSample·EngineBenchmark 및 독립 소비자 양 구성 빌드, cpp 중복 0, [독립 소비자 사용법](../../../Usage/Dx12Core.md) |
 | [E02](2026-12-30-E02-로그정책.md) | 엔진 검증 통과 · [#92](https://github.com/jiy12345/DX12GameEngine/issues/92) | E01 이후 Logger 초기화·출력에서 BuildConfig 분리 | Basic 기존 로그 유지, 외부 앱 자동 콘솔·파일 생성 없음 |
 | [E03](2026-12-30-E03-제출동기화.md) | [엔진 검증 통과](../../../Concepts/DX12/Commands/FrameSubmission.md) · X02 대기 · [#93](https://github.com/jiy12345/DX12GameEngine/issues/93) | E02 이후 대기 상한·Signal 오류·목록 중단·종료 순서와 기존 호출부 동시 이관 | 실패 주입에서 잘못된 슬롯 진행·무한 대기 없음, X02 |
-| [E04](2026-12-30-E04-디스크립터소유권.md) | 엔진 검증 통과 · X03 대기 · [#99](https://github.com/jiy12345/DX12GameEngine/issues/99) | [힙 ID와 슬롯별 할당 세대 검사](../../../Concepts/DX12/Descriptors/DescriptorOwnership.md) | 이중 반환·타 힙·이전 세대 거부, X03 지연 반환 |
-| E05 | 계획 | E04 이후 외부 HWND와 기존 앱 회귀 확인 | X04와 Basic 표시·최소화·복원·종료 통과 |
+| [E04](2026-12-30-E04-디스크립터소유권.md) | 엔진 검증 통과 · Studio X03 통과 · [#99](https://github.com/jiy12345/DX12GameEngine/issues/99) | [힙 ID와 슬롯별 할당 세대 검사](../../../Concepts/DX12/Descriptors/DescriptorOwnership.md) | 이중 반환·타 힙·이전 세대 거부, X03 지연 반환 |
+| [E05](2026-12-30-E05-창회귀.md) | 완료 · [#102](https://github.com/jiy12345/DX12GameEngine/issues/102) | 외부 HWND·Basic 양 구성 통과, Studio X04 통과(9bc3fc8) | X04와 Basic 표시·최소화·복원·종료 통과 |
 
 ## 검증과 인계
 
