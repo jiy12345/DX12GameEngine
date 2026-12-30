@@ -15,7 +15,7 @@
 | 범위 | 상태와 근거 |
 |---|---|
 | 공유 모듈 | [#89](https://github.com/jiy12345/DX12GameEngine/issues/89) 타깃 분리, [#92](https://github.com/jiy12345/DX12GameEngine/issues/92) 로그, [#93](https://github.com/jiy12345/DX12GameEngine/issues/93) 제출, [#99](https://github.com/jiy12345/DX12GameEngine/issues/99) 힙, [#102](https://github.com/jiy12345/DX12GameEngine/issues/102) 창 회귀 완료. Studio X01~X04 통과 |
-| Phase 1.5 | [#16](https://github.com/jiy12345/DX12GameEngine/issues/16) 설계부터 시작한다. [#17](https://github.com/jiy12345/DX12GameEngine/issues/17)~[#19](https://github.com/jiy12345/DX12GameEngine/issues/19)는 구현 전이다. |
+| Phase 1.5 | [#16](https://github.com/jiy12345/DX12GameEngine/issues/16) 설계 완료. 자체 Sparse Set을 선택했다. [#17](https://github.com/jiy12345/DX12GameEngine/issues/17)~[#19](https://github.com/jiy12345/DX12GameEngine/issues/19)는 구현 전이다. |
 | Phase 2 | [#21](https://github.com/jiy12345/DX12GameEngine/issues/21) 완료. [#20](https://github.com/jiy12345/DX12GameEngine/issues/20) 버퍼 관리와 [#22](https://github.com/jiy12345/DX12GameEngine/issues/22) 텍스처 로더는 열려 있다. |
 | 공통 작업 | [#27](https://github.com/jiy12345/DX12GameEngine/issues/27) 문서화 체계와 [#38](https://github.com/jiy12345/DX12GameEngine/issues/38) 문서 유지보수는 진행 중이다. [#61](https://github.com/jiy12345/DX12GameEngine/issues/61) 검증 자동화는 백로그다. |
 
@@ -46,11 +46,11 @@
 **전략**: 하이브리드 접근 - 성능 중요 부분(렌더링, 물리)만 ECS 사용
 
 ### ECS 코어 구현
-- [ ] ECS 아키텍처 설계 - **[#16](https://github.com/jiy12345/DX12GameEngine/issues/16)**
+- [x] ECS 아키텍처 설계 - **[#16](https://github.com/jiy12345/DX12GameEngine/issues/16)**
   - Entity ID 관리 전략
   - Component 메모리 레이아웃 (Archetype vs Sparse Set)
   - System 스케줄링 설계
-  - 문서화: `Docs/Structure/ECS_Architecture.md`
+  - 문서화: [ECS 아키텍처 설계](Structure/ECS_Architecture.md)
 - [ ] Entity & Component 시스템 - **[#17](https://github.com/jiy12345/DX12GameEngine/issues/17)**
   - Entity Manager
   - Component Storage
@@ -73,7 +73,7 @@
 **참고 라이브러리**:
 - EnTT (C++ 헤더 온리)
 - Flecs (풍부한 기능)
-- 또는 직접 구현 (학습 목적)
+- 자체 Sparse Set으로 구현하며 위 라이브러리는 비교 대상으로 둔다.
 
 ## Phase 2
 

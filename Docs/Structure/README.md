@@ -7,6 +7,7 @@
 ## 📑 문서 목록
 
 ### 전체 구조
+- [Phase 1.5 ECS 아키텍처 설계](./ECS_Architecture.md) · [#16](https://github.com/jiy12345/DX12GameEngine/issues/16)
 - Overview.md - 전체 아키텍처 한눈에 보기 **(미작성)**
 
 ### Project/ - 프로젝트 구조
