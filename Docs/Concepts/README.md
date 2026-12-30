@@ -6,6 +6,8 @@
 
 ## 📚 카테고리
 
+- [ECS 코어의 수명과 조회 규칙](EcsCore.md) ([#17](https://github.com/jiy12345/DX12GameEngine/issues/17))
+
 - [LoggerDesc와 실행 파일별 로그 정책](LoggerPolicy.md) ([#92](https://github.com/jiy12345/DX12GameEngine/issues/92))
 
 - [Dx12Core의 CMake 타깃과 의존성 전파](./Dx12CoreTargets.md) — 외부 C++20 앱을 위한 빌드 설계 ([#89](https://github.com/jiy12345/DX12GameEngine/issues/89))
