@@ -1,6 +1,6 @@
 # Phase 1.5 ECS 아키텍처 설계
 
-2026-12-30 · [#16](https://github.com/jiy12345/DX12GameEngine/issues/16) · [로드맵](../ROADMAP.md#phase-15) · 기준 816aebd · 설계 결정 · 구현 전
+2026-12-30 · [#16](https://github.com/jiy12345/DX12GameEngine/issues/16) · [로드맵](../ROADMAP.md#phase-15) · 기준 816aebd · [코어 구현과 검증](../Usage/EcsCore.md) · 스케줄러와 렌더링 이관 전
 
 ## 목차
 
@@ -16,7 +16,7 @@ Basic의 삼각형을 엔티티 하나로 표현한다. 엔티티는 대상을 �
             ↓
          Dx12Core ← Studio 전용 렌더러
 
-[현재 빌드](../../Source/CMakeLists.txt)에서 Engine이 Dx12Core를 링크한다. 이 방향을 유지한다. 제안하는 EngineEcs는 C++20과 표준 라이브러리만 사용하는 CPU 전용 내부 타깃이다. Engine이 비공개 링크하고 CPU 테스트는 직접 링크한다. Engine 공개 헤더에는 전방 선언과 소유 포인터만 두고 소멸자는 완전한 타입이 보이는 cpp에 정의한다.
+[현재 빌드](../../Source/CMakeLists.txt)에서 Engine이 Dx12Core를 링크한다. 이 방향을 유지한다. [World](../../Source/ECS/World.h)를 제공하는 EngineEcs는 C++20과 표준 라이브러리만 사용하는 CPU 전용 내부 타깃이다. Engine이 비공개 링크하고 CPU 테스트는 직접 링크한다. Engine 공개 헤더에는 전방 선언과 소유 포인터만 두고 소멸자는 완전한 타입이 보이는 cpp에 정의한다.
 
 | 소유자 | 보유 데이터 | 넘기는 값 |
 |---|---|---|
