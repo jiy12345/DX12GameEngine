@@ -5,7 +5,7 @@ set(ENGINE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." CACHE PATH "DX12GameEngine che
 add_subdirectory("${ENGINE_ROOT}/Source/Dx12Core"
                  "${CMAKE_CURRENT_BINARY_DIR}/deps/dx12core" EXCLUDE_FROM_ALL)
 
-foreach(unexpected IN ITEMS Engine DX12GameEngine::Engine BasicSample EngineBenchmark)
+foreach(unexpected IN ITEMS EngineEcs Engine DX12GameEngine::Engine BasicSample EngineBenchmark)
     if(TARGET ${unexpected})
         message(FATAL_ERROR "Unexpected engine target: ${unexpected}")
     endif()

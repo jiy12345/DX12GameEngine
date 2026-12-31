@@ -7,6 +7,7 @@
 ## 📑 문서 목록
 
 ### 시작하기
+- [ECS 코어 사용법과 검증](EcsCore.md) ([#17](https://github.com/jiy12345/DX12GameEngine/issues/17))
 - [외부 C++20 앱에서 Dx12Core 링크하기](Dx12Core.md) ([#89](https://github.com/jiy12345/DX12GameEngine/issues/89))
 - GettingStarted.md - 프로젝트 시작하기 **(미작성)**
 - BuildSystem.md - 빌드 시스템 사용법 **(미작성)**
